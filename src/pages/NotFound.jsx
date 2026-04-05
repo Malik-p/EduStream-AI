@@ -6,7 +6,7 @@ import HeadTag from "../components/common/HeadTag";
 const NotFound = () => {
   return (
     <>
-      <HeadTag title="Mentora | Page Not Found" />
+      <HeadTag title="EduStream AI | Page Not Found" />
       <div className="min-h-screen flex items-center justify-center bg-gray-100 px-6">
         <div className="text-center">
           <div className="h-56 w-56 mx-auto">

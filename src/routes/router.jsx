@@ -3,6 +3,7 @@ import App from "../App";
 import About from "../pages/About";
 import ManageTeachers from "../pages/admin/ManageTeachers";
 import ManageUsers from "../pages/admin/ManageUsers";
+import ManageCourses from "../pages/admin/ManageCourses"; // Ensure this import exists
 import BeTeacher from "../pages/BeTeacher";
 import CourseDash from "../pages/common/CourseDash";
 import DashBoard from "../pages/common/Dashboard";
@@ -15,6 +16,7 @@ import NotFound from "../pages/NotFound";
 import Signup from "../pages/Signup";
 import CourseAssignments from "../pages/student/CourseAssignments";
 import CourseDetails from "../pages/student/CourseDetails";
+import EnrolledCourses from "../pages/student/EnrolledCourses"; // Import this!
 import StripeWrapper from "../pages/student/StripeWrapper";
 import AddCourse from "../pages/teacher/AddCourse";
 import CourseSummery from "../pages/teacher/CourseSummery";
@@ -27,90 +29,54 @@ const router = createBrowserRouter([
     path: "/",
     element: <App />,
     children: [
+      { index: true, element: <Home /> },
+      { path: "about", element: <About /> },
+      { path: "faq", element: <FAQ /> },
+      { path: "courses", element: <Courses /> },
+      { path: "login", element: <Login /> },
+      { path: "signup", element: <Signup /> },
+      { path: "unauthorized", element: <Unauthorized /> },
+
       {
-        index: true,
-        element: <Home />,
+        path: "become-teacher",
+        element: <PrivateRoute><BeTeacher /></PrivateRoute>,
       },
       {
-        path: "/about",
-        element: <About />,
+        path: "courses/:id",
+        element: <PrivateRoute><CourseDetails /></PrivateRoute>,
       },
       {
-        path: "/faq",
-        element: <FAQ />,
+        path: "payment/:id",
+        element: <PrivateRoute><StripeWrapper /></PrivateRoute>,
       },
+
       {
-        path: "/courses",
-        element: <Courses />,
-      },
-      {
-        path: "/login",
-        element: <Login />,
-      },
-      {
-        path: "/signup",
-        element: <Signup />,
-      },
-      {
-        path: "/become-teacher",
-        element: (
-          <PrivateRoute>
-            <BeTeacher />
-          </PrivateRoute>
-        ),
-      },
-      {
-        path: "/courses/:id",
-        element: (
-          <PrivateRoute>
-            <CourseDetails />
-          </PrivateRoute>
-        ),
-      },
-      {
-        path: "/payment/:id",
-        element: (
-          <PrivateRoute>
-            <StripeWrapper />
-          </PrivateRoute>
-        ),
-      },
-      {
-        path: "/dashboard",
-        element: (
-          <PrivateRoute>
-            <DashBoard />
-          </PrivateRoute>
-        ),
+        path: "dashboard",
+        element: <PrivateRoute><DashBoard /></PrivateRoute>,
         children: [
+          { index: true, element: <Profile /> },
+          { path: "profile", element: <Profile /> },
+          { path: "courses", element: <CourseDash /> },
+
+          // --- STUDENT DASHBOARD ---
           {
-            index: true,
-            element: <Profile />,
-          },
-          {
-            path: "profile",
+            path: "my-enrollments", // FIXED: Added this path to stop the 404
             element: (
-              <PrivateRoute>
-                <Profile />
-              </PrivateRoute>
-            ),
-          },
-          {
-            path: "courses",
-            element: (
-              <PrivateRoute>
-                <CourseDash />
-              </PrivateRoute>
+              <RoleBasedRoute allowedRoles={["student", "admin"]}>
+                <EnrolledCourses />
+              </RoleBasedRoute>
             ),
           },
           {
             path: "assignments/:courseId",
             element: (
-              <RoleBasedRoute allowedRoles={["student"]}>
+              <RoleBasedRoute allowedRoles={["student", "admin"]}>
                 <CourseAssignments />
               </RoleBasedRoute>
             ),
           },
+
+          // --- TEACHER DASHBOARD ---
           {
             path: "courses/add",
             element: (
@@ -128,32 +94,22 @@ const router = createBrowserRouter([
             ),
           },
 
+          // --- ADMIN DASHBOARD ---
           {
             path: "teachers",
-            element: (
-              <RoleBasedRoute allowedRoles={["admin"]}>
-                <ManageTeachers />
-              </RoleBasedRoute>
-            ),
+            element: <RoleBasedRoute allowedRoles={["admin"]}><ManageTeachers /></RoleBasedRoute>,
           },
           {
             path: "users",
-            element: (
-              <RoleBasedRoute allowedRoles={["admin"]}>
-                <ManageUsers />
-              </RoleBasedRoute>
-            ),
+            element: <RoleBasedRoute allowedRoles={["admin"]}><ManageUsers /></RoleBasedRoute>,
+          },
+          {
+            path: "admin-courses", // Added for Admin to manage all courses
+            element: <RoleBasedRoute allowedRoles={["admin"]}><ManageCourses /></RoleBasedRoute>,
           },
         ],
       },
-      {
-        path: "*",
-        element: <NotFound />,
-      },
-      {
-        path: "unauthorized",
-        element: <Unauthorized />,
-      },
+      { path: "*", element: <NotFound /> },
     ],
   },
 ]);

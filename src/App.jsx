@@ -11,11 +11,36 @@ import { AuthProvider } from "./providers/AuthProvider";
 function App() {
   return (
     <AuthProvider>
-      <Navbar />
-      <Outlet />
-      <Footer />
-      <ToastContainer position="top-right" autoClose={3000} />
-      <GoToTopButton />
+      <div className="flex flex-col min-h-screen font-sans antialiased text-gray-900 bg-white">
+        {/* Navigation stays at the top */}
+        <Navbar />
+
+        {/* Main Content Area: 
+          'flex-grow' ensures the Footer stays at the bottom 
+          even on pages with very little content.
+        */}
+        <main className="flex-grow">
+          <Outlet />
+        </main>
+
+        {/* Footer stays at the bottom */}
+        <Footer />
+
+        {/* Global Utilities */}
+        <ToastContainer 
+          position="bottom-right" 
+          autoClose={3000} 
+          hideProgressBar={false}
+          newestOnTop={false}
+          closeOnClick
+          rtl={false}
+          pauseOnFocusLoss
+          draggable
+          pauseOnHover
+          theme="light"
+        />
+        <GoToTopButton />
+      </div>
     </AuthProvider>
   );
 }

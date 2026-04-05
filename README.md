@@ -1,16 +1,13 @@
-# 🎓 Mentora - Learning Management System (LMS)
+# 🎓 EduStream AI - Learning Management System (LMS)
 
-Welcome to **Mentora**, a full-featured Learning Management System designed to streamline online education and skill development. This platform is built using the powerful **MERN stack** along with modern tools to deliver a smooth experience for students, teachers, and administrators.
+Welcome to **EduStream AI**, a full-featured Learning Management System designed to streamline online education and skill development. This platform is built using the powerful **MERN stack** along with modern tools to deliver a smooth experience for students, teachers, and administrators.
 
 ---
 
 ## 🚀 Live Website
 
-🌐 **Live URL:** [https://mentora-lms.netlify.app](https://mentora-lms.netlify.app) <br>
-🌐 **Server Repo:** [https://github.com/jakariya0dev/mentora-lms-server](https://github.com/jakariya0dev/mentora-lms-server)
-
-
-
+🌐 **Live URL:** [https://EduStream AI-lms.netlify.app](https://EduStream AI-lms.netlify.app) <br>
+🌐 **Server Repo:** [https://github.com/jakariya0dev/EduStream AI-lms-server](https://github.com/jakariya0dev/EduStream AI-lms-server)
 
 > ⚠️ For demo purposes, use the following admin credentials:
 
@@ -76,8 +73,8 @@ Welcome to **Mentora**, a full-featured Learning Management System designed to s
 
 ## 🌐 Installation
 
-1. Clone the repository: `git clone https://github.com/jakariya0dev/mentora-lms.git`
-2. Navigate to the project directory: `cd mentora-lms`
+1. Clone the repository: `git clone https://github.com/jakariya0dev/EduStream AI-lms.git`
+2. Navigate to the project directory: `cd EduStream AI-lms`
 3. Install dependencies: `npm install`
 4. Start the development server: `npm run dev`
 

@@ -4,9 +4,9 @@ import { FaArrowUp } from "react-icons/fa";
 const GoToTopButton = () => {
   const [isVisible, setIsVisible] = useState(false);
 
-  // Show button when page is scrolled down
   useEffect(() => {
     const toggleVisibility = () => {
+      // Show button after scrolling 300px
       if (window.scrollY > 300) {
         setIsVisible(true);
       } else {
@@ -18,7 +18,6 @@ const GoToTopButton = () => {
     return () => window.removeEventListener("scroll", toggleVisibility);
   }, []);
 
-  // Smooth scroll to top
   const scrollToTop = () => {
     window.scrollTo({
       top: 0,
@@ -27,14 +26,15 @@ const GoToTopButton = () => {
   };
 
   return (
-    isVisible && (
-      <button
-        onClick={scrollToTop}
-        className="fixed bottom-6 right-6 bg-blue-600 text-white p-3 rounded-full shadow-lg hover:bg-blue-700 transition duration-300"
-      >
-        <FaArrowUp size={20} />{" "}
-      </button>
-    )
+    <button
+      onClick={scrollToTop}
+      className={`fixed bottom-6 right-6 bg-indigo-600 text-white p-4 rounded-full shadow-2xl hover:bg-indigo-700 hover:-translate-y-1 transition-all duration-300 z-[99] ${
+        isVisible ? "opacity-100 scale-100" : "opacity-0 scale-0 pointer-events-none"
+      }`}
+      aria-label="Go to top"
+    >
+      <FaArrowUp size={18} />
+    </button>
   );
 };
 

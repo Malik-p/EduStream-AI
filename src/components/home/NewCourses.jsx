@@ -1,11 +1,20 @@
 import { useQuery } from "@tanstack/react-query";
-import axios from "axios";
+import { 
+  getFirestore, 
+  collection, 
+  getDocs, 
+  query, 
+  orderBy, 
+  limit 
+} from "firebase/firestore"; // Firebase Imports
 import { FaArrowLeft, FaArrowRight } from "react-icons/fa";
 import Slider from "react-slick";
 import ContentNotFound from "../common/ContentNotFound";
 import CourseCard from "../common/CourseCard";
 
-// Custom Arrows
+const db = getFirestore();
+
+// Custom Arrows (Keeping your UI exactly the same)
 const PrevArrow = ({ onClick }) => (
   <button
     onClick={onClick}
@@ -25,20 +34,29 @@ const NextArrow = ({ onClick }) => (
 );
 
 export default function NewCourses() {
-  const { data: NewCourses = [] } = useQuery({
+  // 1. Updated Fetch Logic: Get top 6 newest courses from Firestore
+  const { data: RecentCourses = [], isLoading } = useQuery({
     queryKey: ["NewCourses"],
     queryFn: async () => {
-      const response = await axios.get(
-        `${import.meta.env.VITE_BASE_URL}/courses/new`
+      const q = query(
+        collection(db, "courses"),
+        orderBy("createdAt", "desc"), // Sorting by newest first
+        limit(6) // Only taking the top 6 for the slider
       );
 
-      return response.data.courses;
+      const querySnapshot = await getDocs(q);
+      const courses = querySnapshot.docs.map(doc => ({
+        _id: doc.id,
+        ...doc.data()
+      }));
+
+      return courses;
     },
   });
 
   const settings = {
     dots: false,
-    infinite: true,
+    infinite: RecentCourses.length > 3, // Only infinite if we have enough slides
     speed: 800,
     slidesToShow: 3,
     slidesToScroll: 1,
@@ -59,7 +77,9 @@ export default function NewCourses() {
     ],
   };
 
-  if (NewCourses.length === 0)
+  if (isLoading) return <div className="py-20 text-center">Loading new courses...</div>;
+
+  if (RecentCourses.length === 0)
     return <ContentNotFound title="No Recent Courses available" />;
 
   return (
@@ -70,8 +90,10 @@ export default function NewCourses() {
         </h2>
 
         <Slider {...settings}>
-          {NewCourses.map((course, index) => (
-            <CourseCard key={index} course={course} />
+          {RecentCourses.map((course) => (
+            <div key={course._id} className="px-2">
+               <CourseCard course={course} />
+            </div>
           ))}
         </Slider>
       </div>

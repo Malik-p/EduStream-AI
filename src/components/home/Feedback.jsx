@@ -1,8 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import axios from "axios";
+import { getFirestore, collection, getDocs } from "firebase/firestore"; // Firebase Imports
 import Slider from "react-slick";
 import renderStars from "../../utils/renderStarts";
 import ContentNotFound from "../common/ContentNotFound";
+
+const db = getFirestore();
 
 const settings = {
   dots: true,
@@ -24,17 +26,20 @@ const settings = {
 };
 
 export default function Feedback() {
-  const { data: feedbacks = [] } = useQuery({
+  // 1. Updated Fetch Logic for Firestore
+  const { data: feedbacks = [], isLoading } = useQuery({
     queryKey: ["feedbacks"],
     queryFn: async () => {
-      const response = await axios.get(
-        `${import.meta.env.VITE_BASE_URL}/feedbacks`
-      );
-      // console.log("Feedbacks fetched:", response.data?.feedbacks);
-
-      return response.data.feedbacks;
+      const querySnapshot = await getDocs(collection(db, "feedbacks"));
+      const feedbackList = querySnapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+      }));
+      return feedbackList;
     },
   });
+
+  if (isLoading) return <div className="py-20 text-center text-gray-500">Loading Feedbacks...</div>;
 
   if (feedbacks.length === 0)
     return <ContentNotFound title="No Feedbacks Found" />;
@@ -49,34 +54,32 @@ export default function Feedback() {
         <Slider {...settings}>
           {feedbacks.map((feedback, index) => (
             <div key={index} className="px-4 h-[100%]">
-              <div className="bg-white rounded-lg shadow-md p-6 flex flex-col mb-2">
+              <div className="bg-white rounded-lg shadow-md p-6 flex flex-col mb-2 min-h-[250px]">
                 <div className="flex items-center gap-5">
-                  <div className="w-20 h-20 rounded-full object-cover border-4 border-amber-400">
+                  <div className="w-20 h-20 rounded-full object-cover border-4 border-amber-400 overflow-hidden">
                     <img
                       loading="lazy"
-                      width="100%"
-                      height="100%"
-                      src={feedback.userInfo.photoURL || "/default-avatar.png"}
-                      alt={feedback.userInfo.name}
-                      className="rounded-full object-cover"
+                      src={feedback.userInfo?.photoURL || "https://img.daisyui.com/images/profile/demo/batperson@192.webp"}
+                      alt={feedback.userInfo?.name || "Student"}
+                      className="w-full h-full object-cover"
                     />
                   </div>
                   <div>
                     <h3 className="text-xl font-semibold text-gray-800">
-                      {feedback.userInfo.displayName || "N/A"}
+                      {feedback.userInfo?.displayName || feedback.userInfo?.name || "Anonymous"}
                     </h3>
                     <p className="text-sm text-gray-400">
-                      <span className="font-semibold">
-                        {feedback?.courseInfo?.title || "N/A"}
+                      <span className="font-semibold text-indigo-600">
+                        {feedback?.courseInfo?.title || "Great Course"}
                       </span>
                     </p>
                   </div>
                 </div>
-                <p className="text-yellow-500 text-center mb-4 text-2xl">
-                  {renderStars(feedback.rating)}
-                </p>
-                <p className="text-gray-600 text-sm italic">
-                  "{feedback.description}"
+                <div className="text-yellow-500 text-center my-4 text-2xl">
+                  {renderStars(feedback.rating || 5)}
+                </div>
+                <p className="text-gray-600 text-sm italic line-clamp-3">
+                  "{feedback.description || "No comment provided."}"
                 </p>
               </div>
             </div>

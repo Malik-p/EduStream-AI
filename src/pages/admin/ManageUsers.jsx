@@ -2,37 +2,57 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "react-toastify";
 import Swal from "sweetalert2";
+import { 
+  getFirestore, 
+  collection, 
+  getDocs, 
+  doc, 
+  updateDoc, 
+  query, 
+  where 
+} from "firebase/firestore"; 
 import LoaderSpinner from "../../components/common/LoaderSpinner";
 import useAuth from "../../hooks/useAuth";
-import useAxiosSecure from "../../hooks/useAxiosSecure";
 
-export default function AllUsers() {
+const db = getFirestore();
+
+// Renamed to ManageUsers
+export default function ManageUsers() {
   const [search, setSearch] = useState("");
   const queryClient = useQueryClient();
-  const axiosSecure = useAxiosSecure();
-  const [page, setPage] = useState(1);
-  const { user } = useAuth();
+  const { user: currentUser } = useAuth();
 
-  const { data = {}, isLoading } = useQuery({
-    queryKey: ["users", { page, search }],
+  // 1. Fetch Users - queryKey updated to 'admin-manage-users'
+  const { data: users = [], isLoading } = useQuery({
+    queryKey: ["admin-manage-users", search],
     queryFn: async () => {
-      const res = await axiosSecure.get(`/users?search=${search}&page=${page}`);
-      // console.log(res.data);
-      return res.data;
+      let q = collection(db, "users");
+
+      // Firestore exact email search
+      if (search) {
+        q = query(collection(db, "users"), where("email", "==", search));
+      }
+
+      const querySnapshot = await getDocs(q);
+      return querySnapshot.docs.map(doc => ({
+        _id: doc.id, 
+        ...doc.data()
+      }));
     },
-    onError: () => console.error("Failed to fetch users"),
-    enabled: user.accessToken !== null,
+    enabled: !!currentUser,
   });
 
+  // 2. Promotion Mutation
   const makeAdmin = useMutation({
     mutationFn: async (id) => {
-      return await axiosSecure.patch(`/users/admin/${id}`);
+      const userRef = doc(db, "users", id);
+      return await updateDoc(userRef, { role: "admin" });
     },
     onSuccess: () => {
-      toast.success("User promoted to admin");
-      queryClient.invalidateQueries(["users"]);
+      toast.success("User promoted to system administrator");
+      queryClient.invalidateQueries(["admin-manage-users"]);
     },
-    onError: () => toast.error("Failed to promote user"),
+    onError: () => toast.error("Promotion failed."),
   });
 
   const handleSearch = (e) => {
@@ -43,11 +63,12 @@ export default function AllUsers() {
 
   const handleMakeAdmin = (id) => {
     Swal.fire({
-      icon: "question",
-      title: "Are you sure?",
-      text: "You want to make this user an admin!",
+      title: "Promote to Admin?",
+      text: "This user will have full access to manage courses and teachers.",
+      icon: "warning",
       showCancelButton: true,
-      confirmButtonText: "Yes",
+      confirmButtonColor: "#4f46e5",
+      confirmButtonText: "Confirm Promotion",
     }).then((result) => {
       if (result.isConfirmed) {
         makeAdmin.mutate(id);
@@ -55,123 +76,105 @@ export default function AllUsers() {
     });
   };
 
-  const handleNextPage = () => {
-    if (data.hasNextPage) {
-      setPage((prevPage) => prevPage + 1);
-    } else {
-      toast.error("No more pages available");
-    }
-  };
-
-  const handlePrevPage = () => {
-    if (page > 1) {
-      setPage((prevPage) => prevPage - 1);
-    } else {
-      toast.error("You are already on the first page");
-    }
-  };
-
   if (isLoading) return <LoaderSpinner />;
 
-  if (data.users.length === 0)
-    return <p className="text-center my-10">No users found</p>;
-
   return (
-    <div className="p-5">
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-3xl font-semibold mb-4">All Users</h2>
+    <div className="p-6 bg-white rounded-2xl shadow-sm border border-gray-100">
+      <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
+        <div>
+          <h2 className="text-2xl font-black text-gray-800 tracking-tight">User Directory</h2>
+          <p className="text-sm text-gray-400">Manage permissions and system roles</p>
+        </div>
 
-        <form onSubmit={handleSearch} className="mb-4">
-          <input
-            name="search"
-            type="text"
-            placeholder="Search by name or email"
-            className="input input-bordered w-64"
-          />
-          <button className="btn btn-primary ml-2" type="submit">
+        <form onSubmit={handleSearch} className="flex items-center gap-2">
+          <div className="relative">
+            <input
+              name="search"
+              type="text"
+              placeholder="Search by exact email"
+              className="input input-bordered w-full md:w-72 bg-gray-50 focus:bg-white transition-all"
+            />
+          </div>
+          <button className="btn btn-primary shadow-lg shadow-indigo-100" type="submit">
             Search
           </button>
+          {search && (
+            <button 
+              type="button" 
+              onClick={() => setSearch("")} 
+              className="btn btn-ghost btn-sm"
+            >
+              Clear
+            </button>
+          )}
         </form>
       </div>
 
-      {isLoading ? (
-        <p className="text-center my-10">Loading users...</p>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="table w-full border-gray-300 min-w-[1000px]">
-            <thead>
-              <tr>
-                <th>Image</th>
-                <th>Name</th>
-                <th>Email</th>
-                <th>Role</th>
-                <th>Make Admin</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.users.map((user) => (
-                <tr key={user._id}>
+      <div className="overflow-x-auto">
+        <table className="table w-full min-w-[1000px]">
+          <thead className="bg-gray-50/50">
+            <tr className="text-gray-500 uppercase text-xs">
+              <th>Profile</th>
+              <th>Full Name</th>
+              <th>Email Address</th>
+              <th>Current Role</th>
+              <th className="text-right">Administrative Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {users.length > 0 ? (
+              users.map((user) => (
+                <tr key={user._id} className="hover:bg-gray-50/50 transition-colors">
                   <td>
-                    <img
-                      src={
-                        user.photoURL ||
-                        "https://randomuser.me/api/portraits/lego/1.jpg"
-                      }
-                      alt="User"
-                      className="w-10 h-10 rounded-full"
-                    />
+                    <div className="avatar">
+                      <div className="w-10 h-10 rounded-full ring ring-indigo-50 ring-offset-base-100 ring-offset-2">
+                        <img
+                          src={user.photoURL || "https://img.daisyui.com/images/profile/demo/batperson@192.webp"}
+                          alt={user.displayName}
+                        />
+                      </div>
+                    </div>
                   </td>
-                  <td>{user.name}</td>
-                  <td>{user.email}</td>
+                  <td className="font-bold text-gray-700">{user.displayName || user.name || "Unknown"}</td>
+                  <td className="text-gray-500">{user.email}</td>
                   <td>
                     <span
-                      className={`text-sm badge ${
-                        user.role === "admin"
-                          ? "badge-success"
-                          : user.role === "teacher"
-                          ? "badge-error"
-                          : "badge-warning"
+                      className={`badge py-3 px-4 font-bold text-[10px] uppercase tracking-wider ${
+                        user.role === "admin" ? "badge-success text-white" :
+                        user.role === "teacher" ? "badge-error text-white" :
+                        "badge-warning"
                       }`}
                     >
-                      {user.role || "user"}
+                      {user.role || "student"}
                     </span>
                   </td>
-                  <td>
+                  <td className="text-right">
                     <button
-                      className="btn btn-sm btn-primary"
+                      className="btn btn-sm btn-outline btn-primary"
                       onClick={() => handleMakeAdmin(user._id)}
-                      disabled={user.role === "admin"}
+                      disabled={user.role === "admin" || makeAdmin.isPending}
                     >
-                      {user.role === "admin" ? "Admin" : "Make Admin"}
+                      {user.role === "admin" ? "Already Admin" : "Make Admin"}
                     </button>
                   </td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-
-          {/* Pagination Controls */}
-          <div className="mt-4 flex justify-center gap-4">
-            <button
-              disabled={page === 1}
-              onClick={handlePrevPage}
-              className="btn btn-primary"
-            >
-              Previous
-            </button>
-            <div className="px-4 py-1 border border-gray-300 rounded">
-              Page: {page} of {data.totalPages}
-            </div>
-            <button
-              disabled={!data.hasNextPage}
-              onClick={handleNextPage}
-              className="btn btn-primary"
-            >
-              Next
-            </button>
-          </div>
-        </div>
-      )}
+              ))
+            ) : (
+              <tr>
+                <td colSpan="5" className="text-center py-20 text-gray-400">
+                  No users found matching "{search}"
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+      
+      <div className="mt-6 flex justify-center">
+         <div className="badge badge-ghost p-4 font-medium text-gray-400">
+           Total Records in View: {users.length}
+         </div>
+      </div>
     </div>
   );
 }

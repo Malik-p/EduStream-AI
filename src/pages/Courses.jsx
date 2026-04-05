@@ -1,152 +1,83 @@
 import { useQuery } from "@tanstack/react-query";
-import axios from "axios";
+import { getFirestore, collection, getDocs, query, where } from "firebase/firestore";
 import { useState } from "react";
 import { Link } from "react-router";
-import ContentNotFound from "../components/common/ContentNotFound";
-import HeadTag from "../components/common/HeadTag";
 import LoaderDotted from "../components/common/LoaderDotted";
-import renderStars from "../utils/renderStarts";
 
-const fetchCourses = async ({ queryKey }) => {
-  const [, { page, searchTerm }] = queryKey;
-  const res = await axios.get(`${import.meta.env.VITE_BASE_URL}/courses`, {
-    params: { page, limit: 9, searchTerm },
-  });
-  return res.data;
-};
+const db = getFirestore();
 
-const AllCourses = () => {
-  const [currentPage, setCurrentPage] = useState(1);
-  const [inputTerm, setInputTerm] = useState("");
-  const [searchTerm, setSearchTerm] = useState("");
+export default function Courses() {
+  const [search, setSearch] = useState("");
 
-  const { data, refetch, isLoading } = useQuery({
-    queryKey: ["courses", { page: currentPage, searchTerm }],
-    queryFn: fetchCourses,
-  });
-
-  const handleSearch = () => {
-    setSearchTerm(inputTerm);
-    refetch();
-  };
-
-  console.log(data);
-
-  const handleNextPage = () => {
-    if (data.hasNextPage) {
-      setCurrentPage((prevPage) => prevPage + 1);
+  const { data: courses = [], isLoading, error } = useQuery({
+    queryKey: ["public-library"],
+    queryFn: async () => {
+      // DEBUG: Temporarily remove the 'where' filter to see if ANY courses show up
+      // If this works, then the problem is your 'status' value in Firestore
+      const q = query(collection(db, "courses")); 
+      
+      const querySnapshot = await getDocs(q);
+      return querySnapshot.docs.map(doc => ({
+        _id: doc.id,
+        ...doc.data()
+      }));
     }
-  };
+  });
 
-  const handlePrevPage = () => {
-    if (currentPage > 1) {
-      setCurrentPage((prevPage) => prevPage - 1);
-    }
-  };
+  // Filter only approved ones in JavaScript for now to avoid Query issues
+  const approvedCourses = courses.filter(c => c.status?.toLowerCase() === "approved");
+
+  const displayCourses = approvedCourses.filter(c => 
+    c.title?.toLowerCase().includes(search.toLowerCase())
+  );
 
   if (isLoading) return <LoaderDotted />;
+  if (error) return <div className="text-red-500 text-center p-20 font-bold">Error: {error.message}</div>;
 
   return (
-    <>
-      <HeadTag title="All Courses | Mentora" />
-      <div className="max-w-7xl mx-auto px-4 py-6">
-        <h2 className="text-3xl font-bold mb-4 text-center">All Courses</h2>
-
-        {/* Search Bar */}
-        <div className="flex gap-4 mb-6 justify-center">
-          <input
-            type="text"
-            placeholder="Search by title..."
-            className="border px-4 py-2 rounded w-full md:w-1/2"
-            value={inputTerm}
-            onChange={(e) => setInputTerm(e.target.value)}
+    <div className="max-w-7xl mx-auto px-4 py-20 min-h-screen">
+      <div className="text-center mb-16">
+        <h2 className="text-5xl font-black text-gray-900 mb-4">
+          Explore Our <span className="text-indigo-600">Library</span>
+        </h2>
+        <p className="text-gray-500 max-w-lg mx-auto">Join thousands of students and start learning today.</p>
+        
+        {/* Search Input */}
+        <div className="mt-10 max-w-2xl mx-auto flex gap-2">
+          <input 
+            type="text" 
+            placeholder="What do you want to learn?"
+            className="input input-bordered w-full rounded-2xl h-14 px-6 shadow-sm focus:ring-2 focus:ring-indigo-500 border-none bg-white shadow-indigo-50"
+            onChange={(e) => setSearch(e.target.value)}
           />
-          <button
-            onClick={handleSearch}
-            className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
-          >
-            Search
-          </button>
+          <button className="btn btn-primary h-14 px-10 rounded-2xl shadow-lg shadow-indigo-100">Search</button>
         </div>
-
-        {/* Courses List */}
-
-        {data.courses.length === 0 ? (
-          <ContentNotFound title="No Courses Found" />
-        ) : (
-          <div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
-              {data.courses.map((course) => (
-                <div
-                  key={course._id}
-                  className="border border-gray-200 p-4 rounded-xl shadow hover:shadow-lg"
-                >
-                  <img
-                    src={course.image}
-                    alt={course.title}
-                    className="h-48 w-full object-cover rounded mb-4"
-                  />
-                  <h3 className="text-lg font-semibold">{course.title}</h3>
-                  <p className=" text-gray-600 mb-1">
-                    Created by{" "}
-                    <span className="font-semibold">
-                      {course.instructor[0]?.displayName || "N/A"}{" "}
-                      <span className="text-sm text-yellow-500 mb-1">
-                        {renderStars(course.rating)} (
-                        {course.rating?.toFixed(1)})
-                      </span>
-                    </span>
-                  </p>
-
-                  <p className="text-gray-600">
-                    Enrolled Students:{" "}
-                    <span className="font-semibold text-blue-600">
-                      {course.totalEnrollments == 0
-                        ? "No Enrollments"
-                        : course.totalEnrollments.toString().padStart(2, 0)}
-                    </span>{" "}
-                  </p>
-                  <p className="text-gray-400 mt-3">
-                    {course.description?.slice(0, 100) + " ..."}
-                  </p>
-                  <div className="mt-5 flex justify-between items-center">
-                    <p className="text-gray-600 text-xl font-semibold">
-                      Price: ${course.price}
-                    </p>
-                    <Link
-                      to={`/courses/${course._id}`}
-                      className=" bg-indigo-600 text-white px-4 py-2 rounded hover:bg-indigo-700"
-                    >
-                      Enroll Now
-                    </Link>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div className="join mt-10 flex justify-center">
-              <button
-                disabled={currentPage === 1}
-                onClick={handlePrevPage}
-                className="join-item btn text-lg"
-              >
-                «
-              </button>
-              <button className="join-item btn">
-                Page {currentPage} of {data.totalPages}
-              </button>
-              <button
-                disabled={!data.hasNextPage}
-                onClick={handleNextPage}
-                className="join-item btn text-lg"
-              >
-                »
-              </button>
-            </div>
-          </div>
-        )}
       </div>
-    </>
-  );
-};
 
-export default AllCourses;
+      {displayCourses.length === 0 ? (
+        <div className="text-center py-20 bg-gray-50 rounded-[3rem] border-2 border-dashed border-gray-200">
+           <p className="text-xl font-bold text-gray-400">No courses found yet.</p>
+           <p className="text-sm text-gray-400">Make sure your courses are marked as "approved" in the Admin panel!</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10">
+          {displayCourses.map((course) => (
+            <div key={course._id} className="card bg-white shadow-sm hover:shadow-2xl transition-all border border-gray-50 rounded-[2.5rem] overflow-hidden group">
+              <figure className="h-56 overflow-hidden">
+                <img src={course.image || "https://via.placeholder.com/400"} alt="Course" className="group-hover:scale-110 transition-transform duration-500 object-cover w-full h-full" />
+              </figure>
+              <div className="card-body p-8">
+                <h2 className="card-title text-2xl font-black text-gray-800">{course.title}</h2>
+                <p className="text-gray-500 text-sm line-clamp-2 my-4">{course.description}</p>
+                <div className="card-actions justify-between items-center mt-4 border-t pt-6">
+                  <span className="text-3xl font-black text-gray-900">${course.price}</span>
+                  <Link to={`/courses/${course._id}`} className="btn btn-primary rounded-xl">View Details</Link>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -2,168 +2,164 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "react-toastify";
 import Swal from "sweetalert2";
+import { 
+  getFirestore, 
+  collection, 
+  getDocs, 
+  doc, 
+  updateDoc, 
+  query, 
+  orderBy 
+} from "firebase/firestore"; 
 import ContentNotFound from "../../components/common/ContentNotFound";
 import LoaderSpinner from "../../components/common/LoaderSpinner";
 import useAuth from "../../hooks/useAuth";
-import useAxiosSecure from "../../hooks/useAxiosSecure";
 
-const PendingTeachers = () => {
-  const [page, setPage] = useState(1);
+const db = getFirestore();
+
+// Renamed to ManageTeachers
+const ManageTeachers = () => {
   const queryClient = useQueryClient();
-  const axiosSecure = useAxiosSecure();
   const { user } = useAuth();
 
-  const { data, isLoading } = useQuery({
-    queryKey: ["teachersData", page],
-    queryFn: () => fetchTeachers(page),
-    enabled: user.accessToken !== null,
+  // 1. Fetch Teacher Requests - queryKey updated for consistency
+  const { data = { teachers: [] }, isLoading } = useQuery({
+    queryKey: ["admin-manage-teachers"],
+    queryFn: async () => {
+      const q = query(collection(db, "teacherRequests"), orderBy("status", "desc")); 
+      const querySnapshot = await getDocs(q);
+      
+      return {
+        teachers: querySnapshot.docs.map(doc => ({
+          _id: doc.id,
+          ...doc.data()
+        }))
+      };
+    },
+    enabled: !!user,
   });
 
-  const fetchTeachers = async (page = 1, limit = 10) => {
-    const { data } = await axiosSecure.get(
-      `/teachers?page=${page}&limit=${limit}`
-    );
-    // console.log(data);
-    return data;
-  };
-
+  // 2. Mutation: Updates request status and grants 'teacher' role in user collection
   const statusMutation = useMutation({
-    mutationFn: async ({ id, status }) => {
-      return await axiosSecure.patch(`/change-teacher-status/${id}`, {
-        status,
-      });
+    mutationFn: async ({ id, status, email }) => {
+      const requestRef = doc(db, "teacherRequests", id);
+      await updateDoc(requestRef, { status });
+
+      if (status === "approved" && email) {
+        const userRef = doc(db, "users", email);
+        await updateDoc(userRef, { role: "teacher" });
+      }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries(["teachersData"]);
-      toast.success("Status updated successfully!");
+      queryClient.invalidateQueries(["admin-manage-teachers"]);
+      toast.success("Teacher request updated successfully!");
     },
-    onError: () => {
+    onError: (error) => {
       toast.error("Failed to update status.");
+      console.error("Firestore Error:", error);
     },
   });
 
-  const handleStatusChange = (id, status) => {
+  const handleStatusChange = (id, status, email) => {
     Swal.fire({
-      title: `Are you sure to ${status}?`,
+      title: `Confirm ${status}?`,
+      text: status === "approved" 
+        ? "This will grant this user Teacher permissions." 
+        : "This will decline their application.",
       icon: "warning",
       showCancelButton: true,
+      confirmButtonColor: status === "approved" ? "#22c55e" : "#ef4444",
       confirmButtonText: `Yes, ${status}`,
     }).then((result) => {
       if (result.isConfirmed) {
-        statusMutation.mutate({ id, status });
+        statusMutation.mutate({ id, status, email });
       }
     });
   };
 
-  const handleNextPage = () => {
-    if (data.hasNextPage) {
-      setPage((prevPage) => prevPage + 1);
-    }
-  };
-
-  const handlePrevPage = () => {
-    if (page > 1) {
-      setPage((prevPage) => prevPage - 1);
-    }
-  };
-
   if (isLoading) return <LoaderSpinner />;
 
-  if (data?.teachers?.length === 0)
-    return <ContentNotFound title="No Teachers Found" />;
+  if (!data?.teachers || data.teachers.length === 0)
+    return <ContentNotFound title="No Teacher Requests Found" />;
 
   return (
-    <div className="p-4">
-      <h2 className="text-2xl font-semibold mb-4">Pending Teacher Requests</h2>
+    <div className="p-6 bg-white rounded-2xl shadow-sm border border-gray-100">
+      <div className="flex justify-between items-center mb-6">
+        <h2 className="text-2xl font-black text-gray-800 tracking-tight">Manage Teacher Applications</h2>
+        <span className="badge badge-ghost font-mono uppercase text-[10px] tracking-widest p-3">
+          Admin Portal
+        </span>
+      </div>
+
       <div className="overflow-x-auto">
-        <table className="table-auto w-full border border-gray-300 min-w-[1000px]">
-          <thead className="bg-gray-200 ">
-            <tr className="text-left">
-              <th className="py-2 text-center">Image</th>
-              <th className="py-2">Name</th>
-              <th className="py-2">Experience</th>
-              <th className="py-2">Title</th>
-              <th className="py-2">Category</th>
-              <th className="py-2">Status</th>
-              <th className="py-2">Action</th>
+        <table className="table w-full min-w-[1000px]">
+          <thead className="bg-gray-50/50">
+            <tr className="text-gray-500 uppercase text-xs text-left">
+              <th className="text-center">Applicant</th>
+              <th>Background Info</th>
+              <th>Category</th>
+              <th>Experience</th>
+              <th>Current Status</th>
+              <th className="text-right">Actions</th>
             </tr>
           </thead>
           <tbody>
-            {data?.teachers?.map((teacher) => (
-              <tr
-                key={teacher._id}
-                className="border-b border-gray-300 hover:bg-gray-100"
-              >
-                <td className="py-2">
-                  <img
-                    src={teacher.photoURL}
-                    alt="profile"
-                    className="w-12 h-12 rounded-full mx-auto"
-                  />
+            {data.teachers.map((teacher) => (
+              <tr key={teacher._id} className="hover:bg-gray-50/50 transition-colors border-b border-gray-50">
+                <td className="py-4">
+                  <div className="flex flex-col items-center">
+                    <img
+                      src={teacher.photoURL || "https://img.daisyui.com/images/profile/demo/batperson@192.webp"}
+                      className="w-12 h-12 rounded-full ring-2 ring-indigo-50 object-cover"
+                      alt={teacher.name}
+                    />
+                  </div>
                 </td>
-                <td>{teacher.name}</td>
-                <td>{teacher.experience}</td>
-                <td>{teacher.title}</td>
-                <td>{teacher.category}</td>
-                <td
-                  className={`capitalize font-semibold ${
-                    teacher.status === "approved"
-                      ? "text-blue-500"
-                      : "text-red-500"
-                  }`}
-                >
-                  {teacher.status}
+                <td>
+                  <p className="font-bold text-gray-800">{teacher.name}</p>
+                  <p className="text-xs text-gray-400">{teacher.email}</p>
+                  <p className="text-xs italic text-indigo-500 mt-1">"{teacher.title}"</p>
                 </td>
-                <td className="space-x-2">
-                  <button
-                    disabled={
-                      teacher.status === "approved" ||
-                      teacher.status === "rejected"
-                    }
-                    className="bg-green-500 px-3 py-1 text-white rounded disabled:opacity-50"
-                    onClick={() => handleStatusChange(teacher._id, "approved")}
-                  >
-                    Approve
-                  </button>
-                  <button
-                    disabled={
-                      teacher.status === "approved" ||
-                      teacher.status === "rejected"
-                    }
-                    className="bg-red-500 px-3 py-1 text-white rounded disabled:opacity-50"
-                    onClick={() => handleStatusChange(teacher._id, "rejected")}
-                  >
-                    Reject
-                  </button>
+                <td>
+                  <span className="badge badge-outline text-xs">{teacher.category}</span>
+                </td>
+                <td className="text-gray-600 font-medium">
+                  {teacher.experience}
+                </td>
+                <td>
+                  <span className={`badge py-3 px-4 font-bold text-[10px] uppercase tracking-wider ${
+                    teacher.status === "approved" ? "badge-success text-white" :
+                    teacher.status === "rejected" ? "badge-error text-white" :
+                    "badge-warning"
+                  }`}>
+                    {teacher.status || "pending"}
+                  </span>
+                </td>
+                <td className="text-right">
+                  <div className="flex justify-end gap-2">
+                    <button
+                      disabled={teacher.status !== "pending" || statusMutation.isPending}
+                      className="btn btn-sm btn-success text-white"
+                      onClick={() => handleStatusChange(teacher._id, "approved", teacher.email)}
+                    >
+                      Approve
+                    </button>
+                    <button
+                      disabled={teacher.status !== "pending" || statusMutation.isPending}
+                      className="btn btn-sm btn-outline btn-error"
+                      onClick={() => handleStatusChange(teacher._id, "rejected", teacher.email)}
+                    >
+                      Reject
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
-
-        {/* Pagination Controls */}
-        <div className="mt-4 flex justify-center gap-4">
-          <button
-            disabled={page === 1}
-            onClick={handlePrevPage}
-            className="btn btn-primary"
-          >
-            Previous
-          </button>
-          <div className="px-4 py-1 border border-gray-300 rounded">
-            Page: {page}
-          </div>
-          <button
-            disabled={!data.hasNextPage}
-            onClick={handleNextPage}
-            className="btn btn-primary"
-          >
-            Next
-          </button>
-        </div>
       </div>
     </div>
   );
 };
 
-export default PendingTeachers;
+export default ManageTeachers;

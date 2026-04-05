@@ -22,7 +22,7 @@ export default function CallToAction() {
         </h2>
 
         <p className="mb-8 text-lg md:text-xl text-gray-200 drop-shadow-sm">
-          Join thousands leveling up their careers with Mentora — start for free
+          Join thousands leveling up their careers with EduStream AI — start for free
           and explore the future of learning.
         </p>
         <Link

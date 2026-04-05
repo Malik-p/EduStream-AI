@@ -12,7 +12,7 @@ import WhyChoose from "../components/home/WhyChoose";
 export default function Home() {
   return (
     <section>
-      <HeadTag title="Mentora | Learning Platform" />
+      <HeadTag title="EduStream AI | Learning Platform" />
       <Banner />
       <TrustedClients />
       <WhyChoose />

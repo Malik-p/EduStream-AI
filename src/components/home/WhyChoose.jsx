@@ -5,10 +5,10 @@ export default function WhyChoose() {
     <section className="bg-gray-100 py-16 md:py-32 px-6">
       <div className="max-w-7xl mx-auto text-center">
         <h2 className="text-4xl font-bold text-gray-800 mb-6">
-          Why Choose <span className="text-indigo-600">Mentora?</span>
+          Why Choose <span className="text-indigo-600">EduStream AI?</span>
         </h2>
         <p className="text-gray-600 mb-10 max-w-2xl mx-auto text-lg">
-          Thousands of learners love Mentora because it offers quality content,
+          Thousands of learners love EduStream AI because it offers quality content,
           skilled mentors, and practical learning tools to boost your career.
         </p>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
